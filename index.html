@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ikki Rejimli O‘yin: 2D Platformer & Top-Down</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b33;
+      --panel-2: #1a2545;
+      --text: #eef3ff;
+      --muted: #9fb0d6;
+      --accent: #4ee3b0;
+      --accent-2: #6ca8ff;
+      --danger: #ff5d73;
+      --gold: #ffd166;
+      --border: rgba(255, 255, 255, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #172347, var(--bg) 65%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: #24335e;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    button.active {
+      background: linear-gradient(135deg, #25b88a, #1d8fe1);
+      border-color: transparent;
+      color: #06101b;
+    }
+
+    .hud {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .hud span {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #070b16;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 11, 22, 0.82);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h1 {
+      margin: 0;
+      font-size: clamp(22px, 4vw, 34px);
+    }
+
+    .overlay p {
+      margin: 0;
+      max-width: 540px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 15px;
+    }
+
+    .controls-hint {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .touch-controls {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 52px);
+      gap: 6px;
+    }
+
+    .touch-btn {
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      border-radius: 14px;
+      background: rgba(26, 37, 69, 0.9);
+    }
+
+    .action-btn {
+      width: 86px;
+      height: 64px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #25b88a, #1d8fe1);
+      color: #06101b;
+      font-weight: 800;
+    }
+
+    @media (pointer: coarse), (max-width: 720px) {
+      .touch-controls {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="mode-switch">
+        <button id="btnPlatformer" class="active">2D Platformer</button>
+        <button id="btnTopDown">Top-Down Sarguzasht</button>
+        <button id="btnRestart">Qayta boshlash</button>
+      </div>
+      <div class="hud">
+        <span id="hudMode">Rejim: Platformer</span>
+        <span id="hudLevel">Bosqich: 1/3</span>
+        <span id="hudHp">Jon: 3</span>
+        <span id="hudScore">Ball: 0</span>
+        <span id="hudExtra">Tangalar: 0</span>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="game" width="960" height="600"></canvas>
+      <div id="overlay" class="overlay">
+        <h1 id="overlayTitle">2D Platformer</h1>
+        <p id="overlayDesc">
+          Tikalarga tegmang, dushmanlar ustiga sakrab ularni yo‘q qiling, tangalarni yig‘ing va yashil portalga yeting.
+        </p>
+        <button id="btnStart" class="active">O‘yinni boshlash</button>
+      </div>
+    </div>
+
+    <div class="controls-hint">
+      <span id="hintText">Boshqaruv: A/D yoki ←/→ — yurish, W/↑/Space — sakrash, R — qayta boshlash</span>
+      <span>1 / 2 tugmalari bilan rejimni almashtiring</span>
+    </div>
+
+    <div class="touch-controls">
+      <div class="dpad">
+        <div></div>
+        <button class="touch-btn" data-key="up">▲</button>
+        <div></div>
+        <button class="touch-btn" data-key="left">◀</button>
+        <button class="touch-btn" data-key="down">▼</button>
+        <button class="touch-btn" data-key="right">▶</button>
+      </div>
+      <button class="touch-btn action-btn" data-key="action">SAKRASH</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const hudMode = document.getElementById("hudMode");
+    const hudLevel = document.getElementById("hudLevel");
+    const hudHp = document.getElementById("hudHp");
+    const hudScore = document.getElementById("hudScore");
+    const hudExtra = document.getElementById("hudExtra");
+    const hintText = document.getElementById("hintText");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const btnStart = document.getElementById("btnStart");
+    const btnPlatformer = document.getElementById("btnPlatformer");
+    const btnTopDown = document.getElementById("btnTopDown");
+    const btnRestart = document.getElementById("btnRestart");
+
+    const keys = {};
+    let mode = "platformer"; // "platformer" | "topdown"
+    let paused = true;
+    let score = 0;
+
+    // --- 2D PLATFORMER BOSQICHLARI ---
+    const platformerLevels = [
+      {
+        spawn: { x: 60, y: 440 },
+        goal: { x: 870, y: 390, w: 48, h: 70 },
+        platforms: [
+          { x: 0, y: 540, w: 960, h: 60 },
+          { x: 200, y: 440, w: 150, h: 24 },
+          { x: 410, y: 360, w: 160, h: 24 },
+          { x: 640, y: 460, w: 280, h: 24 }
+        ],
+        moving: [
+          { x: 580, y: 320, w: 110, h: 20, minX: 540, maxX: 780, vx: 1.6 }
+        ],
+        spikes: [
+          { x: 350, y: 520, w: 70, h: 20 }
+        ],
+        enemies: [
+          { x: 680, y: 426, w: 34, h: 34, minX: 650, maxX: 860, vx: 1.8, alive: true }
+        ],
+        coins: [
+          { x: 260, y: 400, r: 10, taken: false },
+          { x: 490, y: 320, r: 10, taken: false },
+          { x: 740, y: 420, r: 10, taken: false }
+        ]
+      },
+      {
+        spawn: { x: 50, y: 420 },
+        goal: { x: 880, y: 170, w: 48, h: 70 },
+        platforms: [
+          { x: 0, y: 540, w: 300, h: 60 },
+          { x: 380, y: 470, w: 140, h: 24 },
+          { x: 600, y: 380, w: 140, h: 24 },
+          { x: 780, y: 240, w: 180, h: 24 }
+        ],
+        moving: [
+          { x: 240, y: 330, w: 110, h: 20, minY: 250, maxY: 470, vy: 1.7 }
+        ],
+        spikes: [
+          { x: 430, y: 450, w: 46, h: 20 },
+          { x: 645, y: 360, w: 50, h: 20 }
+        ],
+        enemies: [
+          { x: 120, y: 506, w: 34, h: 34, minX: 60, maxX: 260, vx: 2.0, alive: true },
+          { x: 820, y: 206, w: 34, h: 34, minX: 790, maxX: 930, vx: 1.6, alive: true }
+        ],
+        coins: [
+          { x: 300, y: 290, r: 10, taken: false },
+          { x: 453, y: 410, r: 10, taken: false },
+          { x: 670, y: 320, r: 10, taken: false }
+        ]
+      },
+      {
+        spawn: { x: 50, y: 460 },
+        goal: { x: 885, y: 470, w: 48, h: 70 },
+        platforms: [
+          { x: 0, y: 540, w: 960, h: 60 },
+          { x: 180, y: 430, w: 130, h: 22 },
+          { x: 380, y: 330, w: 170, h: 22 },
+          { x: 630, y: 410, w: 150, h: 22 }
+        ],
+        moving: [
+          { x: 520, y: 240, w: 120, h: 20, minX: 430, maxX: 730, vx: 2.4 }
+        ],
+        spikes: [
+          { x: 260, y: 520, w: 90, h: 20 },
+          { x: 560, y: 520, w: 120, h: 20 }
+        ],
+        enemies: [
+          { x: 420, y: 296, w: 34, h: 34, minX: 390, maxX: 520, vx: 2.2, alive: true },
+          { x: 730, y: 506, w: 34, h: 34, minX: 690, maxX: 850, vx: 2.3, alive: true }
+        ],
+        coins: [
+          { x: 245, y: 390, r: 10, taken: false },
+          { x: 465, y: 290, r: 10, taken: false },
+          { x: 705, y: 370, r: 10, taken: false }
+        ]
+      }
+    ];
+
+    // --- TOP-DOWN LABIRINT BOSQICHLARI (tile = 48px, 20x12) ---
+    const TILE = 48;
+    const topDownMaps = [
+      [
+        "####################",
+        "#P...#.......G.....#",
+        "#.##.#.#####.#####.#",
+        "#.#..#.....#.....#.#",
+        "#.#.####.#.###.#.#.#",
+        "#.#....#.#..E..#.#.#",
+        "#.####.#.#######.#.#",
+        "#..D...#.....#...#.#",
+        "#.##.#######.#.###.#",
+        "#..#.....#...#..K..#",
+        "#..#####.#.........#",
+        "####################"
+      ],
+      [
+        "####################",
+        "#P...#...D...#....G#",
+        "#.####.#.###.#.#####",
+        "#......#...#.#.....#",
+        "###.######.#.#####.#",
+        "#...#..E...#.....#.#",
+        "#.###.########.#.#.#",
+        "#...#........#.#...#",
+        "#.#######.##.#.###.#",
+        "#..K......#..#.....#",
+        "#.........#........#",
+        "####################"
+      ],
+      [
+        "####################",
+        "#P..#......#......G#",
+        "#.#.#.####.#.#####.#",
+        "#.#...#..E.#.....#.#",
+        "#.#####.##.#####.#.#",
+        "#.....#....#...#...#",
+        "#.###.######.#.#.###",
+        "#...#....D...#.#...#",
+        "#.#####.######.###.#",
+        "#..K....#....E.....#",
+        "#.......#..........#",
+        "####################"
+      ]
+    ];
+
+    const state = {
+      levelIndex: 0,
+      hp: 3,
+      invuln: 0,
+      // platformer
+      p: { x: 60, y: 440, w: 32, h: 38, vx: 0, vy: 0, onGround: false },
+      moving: [],
+      enemies: [],
+      coins: [],
+      // topdown
+      tdPlayer: { x: 96, y: 96, r: 15, speed: 3.1, dirX: 1, dirY: 0, cooldown: 0 },
+      walls: [],
+      door: null,
+      keyItem: null,
+      hasKey: false,
+      gems: [],
+      guards: [],
+      bullets: [],
+      exitTile: null
+    };
+
+    function clonePlatformerLevel(idx) {
+      const src = platformerLevels[idx];
+      state.p = { ...src.spawn, w: 32, h: 38, vx: 0, vy: 0, onGround: false };
+      state.moving = src.moving.map((m) => ({ ...m }));
+      state.enemies = src.enemies.map((e) => ({ ...e }));
+      state.coins = src.coins.map((c) => ({ ...c }));
+      state.invuln = 0;
+    }
+
+    function loadTopDownLevel(idx) {
+      const map = topDownMaps[idx];
+      state.walls = [];
+      state.guards = [];
+      state.gems = [];
+      state.bullets = [];
+      state.door = null;
+      state.keyItem = null;
+      state.exitTile = null;
+      state.hasKey = false;
+      state.invuln = 0;
+
+      for (let r = 0; r < map.length; r++) {
+        for (let c = 0; c < map[r].length; c++) {
+          const ch = map[r][c];
+          const x = c * TILE;
+          const y = r * TILE;
+          if (ch === "#") state.walls.push({ x, y, w: TILE, h: TILE });
+          else if (ch === "P") state.tdPlayer = { x: x + TILE / 2, y: y + TILE / 2, r: 14, speed: 3.1, dirX: 1, dirY: 0, cooldown: 0 };
+          else if (ch === "D") state.door = { x, y, w: TILE, h: TILE, open: false };
+          else if (ch === "K") state.keyItem = { x: x + TILE / 2, y: y + TILE / 2, r: 12, taken: false };
+          else if (ch === "G") state.exitTile = { x, y, w: TILE, h: TILE };
+          else if (ch === "E") state.guards.push({ x: x + TILE / 2, y: y + TILE / 2, r: 15, hp: 2, speed: 1.45 });
+          else if (ch === ".") {
+            if ((r + c) % 7 === 0) {
+              state.gems.push({ x: x + TILE / 2, y: y + TILE / 2, r: 8, taken: false });
+            }
+          }
+        }
+      }
+    }
+
+    function setMode(newMode, resetScore = false) {
+      mode = newMode;
+      if (resetScore) score = 0;
+      state.levelIndex = 0;
+      state.hp = 3;
+
+      btnPlatformer.classList.toggle("active", mode === "platformer");
+      btnTopDown.classList.toggle("active", mode === "topdown");
+
+      if (mode === "platformer") {
+        clonePlatformerLevel(0);
+        hintText.textContent = "Boshqaruv: A/D yoki ←/→ — yurish, W/↑/Space — sakrash, R — qayta boshlash";
+        showOverlay("2D Platformer", "Tikalarga tegmang, dushmanlar ustiga sakrab ularni yo‘q qiling, tangalarni yig‘ing va yashil portalga yeting.", "O‘yinni boshlash");
+      } else {
+        loadTopDownLevel(0);
+        hintText.textContent = "Boshqaruv: WASD / Strelkalar — yurish, Space / J — o‘q otish, R — qayta boshlash";
+        showOverlay("Top-Down Sarguzasht", "Oltin kalitni oling, qulflangan eshikni oching, qo‘riqchilarni yo‘q qiling va chiqish maydoniga boring.", "Sarguzashtni boshlash");
+      }
+      updateHud();
+    }
+
+    function showOverlay(title, desc, btnText) {
+      overlayTitle.textContent = title;
+      overlayDesc.textContent = desc;
+      btnStart.textContent = btnText;
+      overlay.classList.remove("hidden");
+      paused = true;
+    }
+
+    function hideOverlay() {
+      overlay.classList.add("hidden");
+      paused = false;
+    }
+
+    function updateHud() {
+      const totalLevels = mode === "platformer" ? platformerLevels.length : topDownMaps.length;
+      hudMode.textContent = `Rejim: ${mode === "platformer" ? "Platformer" : "Top-Down"}`;
+      hudLevel.textContent = `Bosqich: ${state.levelIndex + 1}/${totalLevels}`;
+      hudHp.textContent = `Jon: ${state.hp}`;
+      hudScore.textContent = `Ball: ${score}`;
+
+      if (mode === "platformer") {
+        const taken = state.coins.filter((c) => c.taken).length;
+        hudExtra.textContent = `Tangalar: ${taken}/${state.coins.length}`;
+      } else {
+        hudExtra.textContent = `Kalit: ${state.hasKey ? "Bor ✓" : "Yo‘q"}`;
+      }
+    }
+
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function circleRectOverlap(cx, cy, r, rect) {
+      const nx = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+      const ny = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+      const dx = cx - nx;
+      const dy = cy - ny;
+      return dx * dx + dy * dy < r * r;
+    }
+
+    function damagePlayer(onFail) {
+      if (state.invuln > 0) return;
+      state.hp -= 1;
+      state.invuln = 65;
+      updateHud();
+      if (state.hp <= 0) {
+        onFail();
+      }
+    }
+
+    // --- PLATFORMER LOGIKASI ---
+    function updatePlatformer() {
+      const lvl = platformerLevels[state.levelIndex];
+      const p = state.p;
+      if (state.invuln > 0) state.invuln--;
+
+      const left = keys["ArrowLeft"] || keys["KeyA"];
+      const right = keys["ArrowRight"] || keys["KeyD"];
+      const jump = keys["Space"] || keys["ArrowUp"] || keys["KeyW"];
+
+      p.vx = (right ? 1 : 0) - (left ? 1 : 0);
+      p.vx *= 4.6;
+
+      if (jump && p.onGround) {
+        p.vy = -12.8;
+        p.onGround = false;
+      }
+
+      p.vy += 0.62;
+      if (p.vy > 16) p.vy = 16;
+
+      // Harakatlanuvchi platformalar
+      for (const m of state.moving) {
+        if (m.vx) {
+          m.x += m.vx;
+          if (m.x < m.minX || m.x + m.w > m.maxX) m.vx *= -1;
+        }
+        if (m.vy) {
+          m.y += m.vy;
+          if (m.y < m.minY || m.y + m.h > m.maxY) m.vy *= -1;
+        }
+      }
+
+      const solids = [...lvl.platforms, ...state.moving];
+
+      // Gorizontal
+      p.x += p.vx;
+      p.x = Math.max(0, Math.min(canvas.width - p.w, p.x));
+      for (const s of solids) {
+        if (rectsOverlap(p, s)) {
+          if (p.vx > 0) p.x = s.x - p.w;
+          else if (p.vx < 0) p.x = s.x + s.w;
+        }
+      }
+
+      // Vertikal
+      p.y += p.vy;
+      p.onGround = false;
+      for (const s of solids) {
+        if (rectsOverlap(p, s)) {
+          if (p.vy > 0) {
+            p.y = s.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+            if (s.vx) p.x += s.vx;
+          } else if (p.vy < 0) {
+            p.y = s.y + s.h;
+            p.vy = 0;
+          }
+        }
+      }
+
+      if (p.y > canvas.height + 60) {
+        damagePlayer(() => {
+          showOverlay("Yutqazdingiz!", `Joningiz tugadi. Umumiy ball: ${score}`, "Qayta urinish");
+        });
+        p.x = lvl.spawn.x;
+        p.y = lvl.spawn.y;
+        p.vy = 0;
+      }
+
+      // Tikalar
+      for (const sp of lvl.spikes) {
+        if (rectsOverlap(p, sp)) {
+          damagePlayer(() => {
+            showOverlay("Yutqazdingiz!", `Tikalarga tushdingiz. Ball: ${score}`, "Qayta urinish");
+          });
+          p.vy = -8;
+        }
+      }
+
+      // Tangalar
+      for (const c of state.coins) {
+        if (!c.taken && Math.hypot(p.x + p.w / 2 - c.x, p.y + p.h / 2 - c.y) < c.r + 20) {
+          c.taken = true;
+          score += 25;
+          updateHud();
+        }
+      }
+
+      // Dushmanlar
+      for (const e of state.enemies) {
+        if (!e.alive) continue;
+        e.x += e.vx;
+        if (e.x < e.minX || e.x + e.w > e.maxX) e.vx *= -1;
+
+        if (rectsOverlap(p, e)) {
+          const stomping = p.vy > 0 && p.y + p.h - p.vy <= e.y + 14;
+          if (stomping) {
+            e.alive = false;
+            p.vy = -10.5;
+            score += 50;
+            updateHud();
+          } else {
+            damagePlayer(() => {
+              showOverlay("Yutqazdingiz!", `Dushman sizni yengdi. Ball: ${score}`, "Qayta urinish");
+            });
+          }
+        }
+      }
+
+      // Portal
+      if (rectsOverlap(p, lvl.goal)) {
+        score += 100;
+        if (state.levelIndex + 1 < platformerLevels.length) {
+          state.levelIndex++;
+          clonePlatformerLevel(state.levelIndex);
+          updateHud();
+          showOverlay(`Bosqich ${state.levelIndex + 1}`, "Ajoyib! Keyingi bosqichga o‘tdingiz.", "Davom etish");
+        } else {
+          showOverlay("Tabriklaymiz!", `Barcha 2D Platformer bosqichlarini yakunladingiz! Ball: ${score}`, "Yana o‘ynash");
+          state.levelIndex = 0;
+          state.hp = 3;
+          score = 0;
+          clonePlatformerLevel(0);
+        }
+      }
+    }
+
+    function drawPlatformer() {
+      const lvl = platformerLevels[state.levelIndex];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fon
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, "#101b38");
+      grad.addColorStop(1, "#090f20");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Platformalar
+      ctx.fillStyle = "#2b3f73";
+      for (const s of lvl.platforms) {
+        ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.fillStyle = "#4ee3b0";
+        ctx.fillRect(s.x, s.y, s.w, 4);
+        ctx.fillStyle = "#2b3f73";
+      }
+
+      // Harakatlanuvchi platformalar
+      for (const m of state.moving) {
+        ctx.fillStyle = "#6ca8ff";
+        ctx.fillRect(m.x, m.y, m.w, m.h);
+      }
+
+      // Tikalar
+      ctx.fillStyle = "#ff5d73";
+      for (const sp of lvl.spikes) {
+        const count = Math.max(2, Math.floor(sp.w / 14));
+        const step = sp.w / count;
+        for (let i = 0; i < count; i++) {
+          ctx.beginPath();
+          ctx.moveTo(sp.x + i * step, sp.y + sp.h);
+          ctx.lineTo(sp.x + (i + 0.5) * step, sp.y);
+          ctx.lineTo(sp.x + (i + 1) * step, sp.y + sp.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // Tangalar
+      for (const c of state.coins) {
+        if (c.taken) continue;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffd166";
+        ctx.fill();
+      }
+
+      // Dushmanlar
+      for (const e of state.enemies) {
+        if (!e.alive) continue;
+        ctx.fillStyle = "#ff5d73";
+        ctx.fillRect(e.x, e.y, e.w, e.h);
+        ctx.fillStyle = "#0b1020";
+        ctx.fillRect(e.x + 7, e.y + 10, 6, 6);
+        ctx.fillRect(e.x + 21, e.y + 10, 6, 6);
+      }
+
+      // Portal
+      ctx.fillStyle = "rgba(78, 227, 176, 0.25)";
+      ctx.fillRect(lvl.goal.x, lvl.goal.y, lvl.goal.w, lvl.goal.h);
+      ctx.strokeStyle = "#4ee3b0";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(lvl.goal.x, lvl.goal.y, lvl.goal.w, lvl.goal.h);
+
+      // O‘yinchi
+      if (state.invuln % 8 < 5) {
+        ctx.fillStyle = "#ffd166";
+        ctx.fillRect(state.p.x, state.p.y, state.p.w, state.p.h);
+      }
+    }
+
+    // --- TOP-DOWN LOGIKASI ---
+    function updateTopDown() {
+      const td = state.tdPlayer;
+      if (state.invuln > 0) state.invuln--;
+      if (td.cooldown > 0) td.cooldown--;
+
+      let dx = (keys["ArrowRight"] || keys["KeyD"] ? 1 : 0) - (keys["ArrowLeft"] || keys["KeyA"] ? 1 : 0);
+      let dy = (keys["ArrowDown"] || keys["KeyS"] ? 1 : 0) - (keys["ArrowUp"] || keys["KeyW"] ? 1 : 0);
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+        td.dirX = dx;
+        td.dirY = dy;
+      }
+
+      const nextX = td.x + dx * td.speed;
+      if (!state.walls.some((w) => circleRectOverlap(nextX, td.y, td.r, w)) &&
+          !(state.door && !state.door.open && circleRectOverlap(nextX, td.y, td.r, state.door))) {
+        td.x = nextX;
+      }
+
+      const nextY = td.y + dy * td.speed;
+      if (!state.walls.some((w) => circleRectOverlap(td.x, nextY, td.r, w)) &&
+          !(state.door && !state.door.open && circleRectOverlap(td.x, nextY, td.r, state.door))) {
+        td.y = nextY;
+      }
+
+      // O‘q otish
+      const shoot = keys["Space"] || keys["KeyJ"];
+      if (shoot && td.cooldown === 0) {
+        state.bullets.push({
+          x: td.x + td.dirX * 18,
+          y: td.y + td.dirY * 18,
+          vx: td.dirX * 8,
+          vy: td.dirY * 8,
+          life: 45
+        });
+        td.cooldown = 16;
+      }
+
+      // Kalit
+      if (state.keyItem && !state.keyItem.taken) {
+        if (Math.hypot(td.x - state.keyItem.x, td.y - state.keyItem.y) < td.r + state.keyItem.r + 6) {
+          state.keyItem.taken = true;
+          state.hasKey = true;
+          if (state.door) state.door.open = true;
+          score += 75;
+          updateHud();
+        }
+      }
+
+      // Olmoslar
+      for (const g of state.gems) {
+        if (!g.taken && Math.hypot(td.x - g.x, td.y - g.y) < td.r + g.r + 4) {
+          g.taken = true;
+          score += 20;
+          updateHud();
+        }
+      }
+
+      // O‘qlar
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life--;
+
+        const hitWall = state.walls.some((w) => circleRectOverlap(b.x, b.y, 5, w));
+        if (hitWall || b.life <= 0) {
+          state.bullets.splice(i, 1);
+          continue;
+        }
+
+        for (let j = state.guards.length - 1; j >= 0; j--) {
+          const g = state.guards[j];
+          if (Math.hypot(b.x - g.x, b.y - g.y) < g.r + 6) {
+            g.hp--;
+            state.bullets.splice(i, 1);
+            if (g.hp <= 0) {
+              state.guards.splice(j, 1);
+              score += 60;
+              updateHud();
+            }
+            break;
+          }
+        }
+      }
+
+      // Qo‘riqchilar
+      for (const g of state.guards) {
+        const ang = Math.atan2(td.y - g.y, td.x - g.x);
+        const gx = g.x + Math.cos(ang) * g.speed;
+        const gy = g.y + Math.sin(ang) * g.speed;
+        if (!state.walls.some((w) => circleRectOverlap(gx, g.y, g.r, w))) g.x = gx;
+        if (!state.walls.some((w) => circleRectOverlap(g.x, gy, g.r, w))) g.y = gy;
+
+        if (Math.hypot(td.x - g.x, td.y - g.y) < td.r + g.r) {
+          damagePlayer(() => {
+            showOverlay("Yutqazdingiz!", `Qo‘riqchilar sizni tutdi. Ball: ${score}`, "Qayta urinish");
+          });
+        }
+      }
+
+      // Chiqish
+      if (state.exitTile && circleRectOverlap(td.x, td.y, td.r, state.exitTile)) {
+        score += 120;
+        if (state.levelIndex + 1 < topDownMaps.length) {
+          state.levelIndex++;
+          loadTopDownLevel(state.levelIndex);
+          updateHud();
+          showOverlay(`Bosqich ${state.levelIndex + 1}`, "Yangi labirint ochildi!", "Davom etish");
+        } else {
+          showOverlay("G‘alaba!", `Barcha Top-Down labirintlarni yakunladingiz! Ball: ${score}`, "Yana o‘ynash");
+          state.levelIndex = 0;
+          state.hp = 3;
+          score = 0;
+          loadTopDownLevel(0);
+        }
+      }
+    }
+
+    function drawTopDown() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#0e162b";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Devorlar
+      ctx.fillStyle = "#293d6e";
+      for (const w of state.walls) {
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.strokeStyle = "rgba(255,255,255,0.06)";
+        ctx.strokeRect(w.x, w.y, w.w, w.h);
+      }
+
+      // Eshik
+      if (state.door) {
+        ctx.fillStyle = state.door.open ? "rgba(78, 227, 176, 0.2)" : "#ffd166";
+        ctx.fillRect(state.door.x + 4, state.door.y + 4, state.door.w - 8, state.door.h - 8);
+      }
+
+      // Chiqish
+      if (state.exitTile) {
+        ctx.fillStyle = "#4ee3b0";
+        ctx.fillRect(state.exitTile.x + 6, state.exitTile.y + 6, state.exitTile.w - 12, state.exitTile.h - 12);
+      }
+
+      // Kalit
+      if (state.keyItem && !state.keyItem.taken) {
+        ctx.beginPath();
+        ctx.arc(state.keyItem.x, state.keyItem.y, state.keyItem.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffd166";
+        ctx.fill();
+      }
+
+      // Olmoslar
+      for (const g of state.gems) {
+        if (g.taken) continue;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#6ca8ff";
+        ctx.fill();
+      }
+
+      // O‘qlar
+      ctx.fillStyle = "#fff3b0";
+      for (const b of state.bullets) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Qo‘riqchilar
+      for (const g of state.guards) {
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff5d73";
+        ctx.fill();
+      }
+
+      // O‘yinchi
+      if (state.invuln % 8 < 5) {
+        const td = state.tdPlayer;
+        ctx.beginPath();
+        ctx.arc(td.x, td.y, td.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#4ee3b0";
+        ctx.fill();
+      }
+    }
+
+    function loop() {
+      if (!paused) {
+        if (mode === "platformer") {
+          updatePlatformer();
+          drawPlatformer();
+        } else {
+          updateTopDown();
+          drawTopDown();
+        }
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // --- HODISALAR ---
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Digit1") setMode("platformer", false);
+      if (e.code === "Digit2") setMode("topdown", false);
+      if (e.code === "KeyR") setMode(mode, true);
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+        e.preventDefault();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    document.querySelectorAll(".touch-btn").forEach((btn) => {
+      const k = btn.dataset.key;
+      const map = {
+        up: "ArrowUp",
+        down: "ArrowDown",
+        left: "ArrowLeft",
+        right: "ArrowRight",
+        action: "Space"
+      };
+      const code = map[k];
+      const on = (e) => { e.preventDefault(); keys[code] = true; };
+      const off = (e) => { e.preventDefault(); keys[code] = false; };
+      btn.addEventListener("pointerdown", on);
+      btn.addEventListener("pointerup", off);
+      btn.addEventListener("pointerleave", off);
+      btn.addEventListener("pointercancel", off);
+    });
+
+    btnStart.addEventListener("click", hideOverlay);
+    btnPlatformer.addEventListener("click", () => setMode("platformer", false));
+    btnTopDown.addEventListener("click", () => setMode("topdown", false));
+    btnRestart.addEventListener("click", () => setMode(mode, true));
+
+    setMode("platformer", true);
+    drawPlatformer();
+    loop();
+  </script>
+</body>
+</html>
